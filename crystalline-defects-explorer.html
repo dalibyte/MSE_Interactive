@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crystalline Defects Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EDF0F4; --panel:#FFFFFF; --ink:#161C24; --mut:#67707D; --line:#DCE1E8;
+  --acc:#B4552D; --acc-soft:#F4E4DB; --teal:#2E8C7E; --gold:#B98322;
+  --comp:#3B6FF0; --tens:#E04B33;
+  --vp1:#0C121C; --vp2:#141D2C;
+  --r:10px;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html,body{height:100%}
+body{
+  font-family:'Inter',system-ui,sans-serif; background:var(--bg); color:var(--ink);
+  display:grid; grid-template-rows:56px 1fr; height:100vh; overflow:hidden; font-size:14px;
+}
+button{font-family:inherit; cursor:pointer}
+:focus-visible{outline:2px solid var(--acc); outline-offset:2px}
+
+/* ---------- header ---------- */
+header{
+  display:flex; align-items:center; gap:18px; padding:0 18px;
+  background:var(--panel); border-bottom:1px solid var(--line); z-index:5;
+}
+.brand{display:flex; align-items:baseline; gap:10px; min-width:0}
+.brand h1{font-family:'Sora'; font-size:16px; font-weight:700; letter-spacing:-.01em; white-space:nowrap}
+.brand span{font-size:11.5px; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tabs{margin-left:auto; display:flex; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:3px; gap:2px}
+.tabs button{
+  border:0; background:transparent; padding:5px 14px; border-radius:6px; font-size:12.5px; font-weight:600; color:var(--mut);
+}
+.tabs button.on{background:var(--ink); color:#fff}
+
+/* ---------- layout ---------- */
+main{display:grid; grid-template-columns:272px 1fr 340px; min-height:0}
+aside{background:var(--panel); overflow-y:auto; min-height:0}
+#ctrl{border-right:1px solid var(--line); padding:14px}
+#info{border-left:1px solid var(--line); padding:18px 18px 30px}
+
+/* ---------- control panel ---------- */
+.grp{margin-bottom:16px}
+.grp h3{
+  font-family:'IBM Plex Mono'; font-size:10.5px; font-weight:500; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--mut); margin-bottom:7px; display:flex; align-items:center; gap:8px;
+}
+.grp h3::after{content:""; flex:1; height:1px; background:var(--line)}
+.dlist{display:flex; flex-direction:column; gap:3px}
+.dlist button{
+  text-align:left; border:1px solid transparent; background:transparent; border-radius:7px;
+  padding:6px 9px; font-size:13px; color:var(--ink); display:flex; align-items:center; gap:8px; font-weight:500;
+}
+.dlist button:hover{background:var(--bg)}
+.dlist button.on{background:var(--acc-soft); border-color:#E3C4B3; color:#7C3414}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--line); flex:none}
+.dlist button.on .dot{background:var(--acc)}
+
+.row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:5px 1px}
+.row label{font-size:12.5px; color:var(--ink); font-weight:500}
+.row .hint{font-size:10.5px; color:var(--mut); font-family:'IBM Plex Mono'}
+
+/* switch */
+.sw{position:relative; width:32px; height:18px; flex:none}
+.sw input{position:absolute; opacity:0; inset:0; cursor:pointer; margin:0}
+.sw i{position:absolute; inset:0; background:#CBD2DB; border-radius:99px; transition:.15s; pointer-events:none}
+.sw i::after{content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#fff; transition:.15s}
+.sw input:checked + i{background:var(--acc)}
+.sw input:checked + i::after{left:16px}
+
+/* sliders & selects */
+.sl{padding:4px 1px 8px}
+.sl .lab{display:flex; justify-content:space-between; font-size:12.5px; font-weight:500; margin-bottom:4px}
+.sl .lab b{font-family:'IBM Plex Mono'; font-weight:500; font-size:11.5px; color:var(--acc)}
+input[type=range]{width:100%; accent-color:var(--acc); height:20px}
+select{
+  width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:7px; background:#fff;
+  font-family:'IBM Plex Mono'; font-size:12px; color:var(--ink);
+}
+.btn{
+  width:100%; border:1px solid var(--line); background:#fff; border-radius:7px; padding:7px 10px;
+  font-size:12.5px; font-weight:600; color:var(--ink); margin-top:6px;
+}
+.btn:hover{border-color:#B9C1CC}
+.btn.acc{background:var(--ink); border-color:var(--ink); color:#fff}
+.btn.acc:hover{background:#2A3340}
+.btn.playing{background:var(--acc); border-color:var(--acc); color:#fff}
+.btnrow{display:flex; gap:6px}
+.btnrow .btn{flex:1}
+
+/* ---------- stage ---------- */
+#stage{position:relative; min-width:0; min-height:0; background:linear-gradient(160deg,var(--vp1),var(--vp2))}
+#stage canvas{display:block; width:100%; height:100%; touch-action:none}
+#hud{
+  position:absolute; left:0; right:0; bottom:0; display:flex; flex-wrap:wrap; gap:0;
+  background:rgba(10,15,23,.78); backdrop-filter:blur(6px); border-top:1px solid rgba(255,255,255,.08);
+  font-family:'IBM Plex Mono'; font-size:11px; color:#9FB0C4; padding:7px 14px; pointer-events:none;
+}
+#hud b{color:#E8EDF4; font-weight:500}
+#hud .hi{margin-right:22px; white-space:nowrap}
+#hud .hi span{color:#6B7686}
+#tip{
+  position:absolute; pointer-events:none; display:none; z-index:8;
+  background:rgba(12,17,26,.92); color:#E8EDF4; border:1px solid rgba(255,255,255,.14);
+  border-radius:8px; padding:7px 10px; font-size:11.5px; font-family:'IBM Plex Mono'; line-height:1.55;
+  max-width:240px; transform:translate(12px,12px);
+}
+#tip .t1{color:#F0B27A; font-weight:500}
+#legend{
+  position:absolute; top:12px; right:12px; background:rgba(10,15,23,.72); border:1px solid rgba(255,255,255,.1);
+  border-radius:8px; padding:8px 11px; font-family:'IBM Plex Mono'; font-size:10.5px; color:#AEBACB;
+  display:none; line-height:1.9; pointer-events:none;
+}
+#legend .sq{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:7px; vertical-align:-1px}
+#viewbtns{position:absolute; top:12px; left:12px; display:flex; gap:6px}
+#viewbtns button{
+  background:rgba(10,15,23,.72); color:#C6D0DD; border:1px solid rgba(255,255,255,.14);
+  border-radius:7px; padding:5px 10px; font-size:11px; font-family:'IBM Plex Mono';
+}
+#viewbtns button:hover{color:#fff; border-color:rgba(255,255,255,.35)}
+
+/* tutorial card */
+#tut{
+  position:absolute; left:14px; bottom:46px; width:min(330px, calc(100% - 28px)); z-index:7;
+  background:#fff; border-radius:12px; box-shadow:0 12px 36px rgba(8,12,20,.45); padding:14px 15px; display:none;
+}
+#tut .step{font-family:'IBM Plex Mono'; font-size:10.5px; color:var(--acc); letter-spacing:.08em; margin-bottom:4px}
+#tut h4{font-family:'Sora'; font-size:14px; margin-bottom:5px}
+#tut p{font-size:12.5px; color:#3C4654; line-height:1.55}
+#tut .tnav{display:flex; gap:8px; margin-top:11px; align-items:center}
+#tut .tnav button{border:1px solid var(--line); background:#fff; border-radius:7px; padding:5px 12px; font-size:12px; font-weight:600}
+#tut .tnav .nx{background:var(--ink); color:#fff; border-color:var(--ink)}
+#tut .tnav .x{margin-left:auto; border:0; color:var(--mut); font-size:15px; background:none; padding:2px 6px}
+
+/* ---------- dashboard ---------- */
+.chip{display:inline-block; font-family:'IBM Plex Mono'; font-size:10.5px; letter-spacing:.1em; padding:3px 9px; border-radius:99px; background:var(--ink); color:#fff; margin-bottom:9px}
+#info h2{font-family:'Sora'; font-size:20px; font-weight:700; letter-spacing:-.015em; line-height:1.2; margin-bottom:10px}
+#info .mech{font-size:13px; line-height:1.62; color:#2B3440; margin-bottom:14px}
+.sect{margin-bottom:15px}
+.sect h5{font-family:'IBM Plex Mono'; font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--mut); margin-bottom:5px}
+.sect p{font-size:12.8px; line-height:1.6; color:#2B3440}
+table.props{width:100%; border-collapse:collapse; font-size:12.5px}
+table.props td{padding:7px 0; border-top:1px solid var(--line); vertical-align:top; line-height:1.5; color:#2B3440}
+table.props td:first-child{font-weight:600; width:88px; color:var(--ink); padding-right:10px}
+.nums{
+  font-family:'IBM Plex Mono'; font-size:11.5px; background:#10161F; color:#C9D4E2; border-radius:9px;
+  padding:11px 13px; line-height:1.9; white-space:pre-wrap;
+}
+.ex{background:var(--acc-soft); border:1px solid #E8CDBE; border-radius:9px; padding:10px 12px; font-size:12.5px; line-height:1.58; color:#5E2C12}
+.ex b{display:block; font-family:'IBM Plex Mono'; font-size:10px; letter-spacing:.12em; margin-bottom:3px; color:var(--acc)}
+#tourbtn{margin:4px 0 16px}
+
+/* responsive */
+@media (max-width:1060px){
+  main{grid-template-columns:240px 1fr}
+  #info{display:none}
+  #info.mob{display:block; position:fixed; inset:56px 0 0 0; z-index:20; border:0}
+}
+@media (max-width:740px){
+  body{overflow:auto}
+  main{display:flex; flex-direction:column; height:auto}
+  #stage{height:58vh; flex:none}
+  #ctrl{border-right:0; border-top:1px solid var(--line); order:2}
+  #info{display:block; order:3}
+  .brand span{display:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Crystalline Defects Explorer</h1>
+    <span>Interactive atomic-scale simulator · 0D / 1D / 2D imperfections</span>
+  </div>
+  <div class="tabs" id="dimtabs">
+    <button data-dim="0D" class="on">0D Point</button>
+    <button data-dim="1D">1D Linear</button>
+    <button data-dim="2D">2D Interfacial</button>
+  </div>
+</header>
+
+<main>
+  <aside id="ctrl">
+    <div class="grp"><h3>Defect library</h3><div class="dlist" id="dlist"></div></div>
+    <div class="grp" id="structGrp"><h3>Crystal structure</h3>
+      <select id="structSel">
+        <option value="FCC">FCC — face-centred cubic</option>
+        <option value="BCC">BCC — body-centred cubic</option>
+        <option value="HCP">HCP — hexagonal close-packed</option>
+      </select>
+    </div>
+    <div class="grp" id="paramGrp"><h3>Defect parameters</h3><div id="params"></div></div>
+    <div class="grp"><h3>Compare &amp; animate</h3>
+      <div class="sl" id="morphWrap"><div class="lab"><span>Perfect ⇌ defective</span><b id="morphVal">100%</b></div>
+        <input type="range" id="morph" min="0" max="1" step="0.01" value="1" aria-label="morph between perfect and defective crystal"></div>
+      <div id="animBtns"></div>
+    </div>
+    <div class="grp"><h3>Visualization</h3>
+      <div class="row"><label>Labels</label><span class="sw"><input type="checkbox" id="tLabels" checked><i></i></span></div>
+      <div class="row"><label>Strain field |u|</label><span class="sw"><input type="checkbox" id="tStrain"><i></i></span></div>
+      <div class="row" id="rowStress"><label>Stress field σ</label><span class="sw"><input type="checkbox" id="tStress"><i></i></span></div>
+      <div class="row"><label>Displacement vectors</label><span class="sw"><input type="checkbox" id="tVec"><i></i></span></div>
+      <div class="row"><label>Perfect-lattice ghost</label><span class="sw"><input type="checkbox" id="tGhost"><i></i></span></div>
+      <div class="row"><label>Lattice-plane shading</label><span class="sw"><input type="checkbox" id="tPlanes"><i></i></span></div>
+      <div class="row"><label>Transparent crystal</label><span class="sw"><input type="checkbox" id="tTrans"><i></i></span></div>
+      <div class="row"><label>Isolate defect region</label><span class="sw"><input type="checkbox" id="tIso"><i></i></span></div>
+    </div>
+    <div class="grp"><h3>Section slice</h3>
+      <div class="row"><label>Enable slicing plane</label><span class="sw"><input type="checkbox" id="tSlice"><i></i></span></div>
+      <select id="sliceAxis" style="margin:4px 0 8px"><option value="z">normal ∥ z</option><option value="x">normal ∥ x</option><option value="y">normal ∥ y</option></select>
+      <div class="sl"><div class="lab"><span>Plane position</span><b id="sliceVal">0.0 a</b></div>
+        <input type="range" id="slicePos" min="-1" max="1" step="0.01" value="0.15" aria-label="slice plane position"></div>
+    </div>
+    <div class="grp"><h3>Rendering</h3>
+      <div class="sl"><div class="lab"><span>Atom radius</span><b id="radVal">0.32 a</b></div>
+        <input type="range" id="atomRad" min="0.14" max="0.5" step="0.01" value="0.32" aria-label="atom radius"></div>
+      <button class="btn" id="resetView">Reset camera</button>
+    </div>
+  </aside>
+
+  <div id="stage">
+    <div id="viewbtns">
+      <button data-v="iso">iso</button><button data-v="front">front</button><button data-v="top">top</button>
+    </div>
+    <div id="legend"></div>
+    <div id="tip"></div>
+    <div id="tut">
+      <div class="step" id="tutStep"></div><h4 id="tutTitle"></h4><p id="tutBody"></p>
+      <div class="tnav">
+        <button id="tutPrev">Back</button><button class="nx" id="tutNext">Next</button>
+        <button class="x" id="tutClose" aria-label="close tutorial">✕</button>
+      </div>
+    </div>
+    <div id="hud"></div>
+  </div>
+
+  <aside id="info"></aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   Crystalline Defects Explorer — single-file Three.js application
+   Sections: data → three setup → builders → render/refresh → UI → loop
+===================================================================== */
+const $ = s => document.querySelector(s);
+const V3 = (x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+
+/* ---------------- palette ---------------- */
+const COL = {
+  host:0x9FB0C2, host2:0x7388A0,           // lattice-plane shading pair
+  solute:0xD9A441, inter:0x3CC8B4, small:0x49C9A8,
+  twin:0xC98C5A, gA:0x9FB0C2, gB:0x86C5B8,
+  A:0x9FB0C2, B:0x4FB8A8, C:0xD9A441,
+  ghost:0x5C6B80, vec:0xF0B27A, circuit:0xF5C14E, burgers:0xFF8A3C,
+};
+const STRAIN_HI = new THREE.Color(0xFF8A3C);
+const C_COMP = new THREE.Color(0x3B6FF0), C_TENS = new THREE.Color(0xE04B33), C_MID = new THREE.Color(0xB8C2CE);
+
+/* =====================================================================
+   1. DEFECT DATA — names, science content, tours, per-defect UI
+===================================================================== */
+const INFO = {
+vacancy:{name:'Vacancy', dim:'0D', group:'0D',
+ mech:'A lattice site that should be occupied is empty. The surrounding shell of nearest neighbours relaxes slightly toward the empty site, producing a localized strain field that decays as ~1/r².',
+ form:'Vacancies are equilibrium defects: thermal vibration ejects atoms to surfaces and interfaces, so a crystal at temperature T contains a fraction n/N = exp(−Q_v/kT). Supersaturations are produced by quenching, plastic deformation and irradiation.',
+ mechP:'A few isolated vacancies barely change strength; quenched-in vacancy clusters collapse into dislocation loops and voids that harden and can embrittle.',
+ diff:'The dominant vehicle of substitutional diffusion — atoms migrate by exchanging places with adjacent vacancies, so D ∝ vacancy concentration.',
+ elec:'Each vacancy scatters conduction electrons, adding roughly 1 μΩ·cm per at.% in noble metals; resistometry is a classic way to count them.',
+ ex:'Quenched-in vacancies in Al–Cu alloys accelerate Guinier–Preston zone formation, the basis of age hardening in aerospace 2xxx alloys.',
+ nums:'Q_v ≈ 0.9–1.1 eV (Cu)\nn/N ≈ 10⁻⁴ near T_m\nrelaxation: NN ~3–5 % inward'},
+interstitial_self:{name:'Self-interstitial', dim:'0D', group:'0D',
+ mech:'A host atom is forced into an interstitial hole (octahedral site here) that is far smaller than the atom itself, so the surrounding cage is pushed strongly outward — the largest local distortion of any point defect.',
+ form:'Formation energy is 2–4× that of a vacancy, so thermal concentrations are negligible. They are created in numbers by irradiation, where collision cascades knock atoms off their sites (Frenkel pairs: vacancy + interstitial).',
+ mechP:'Strong, long-range strain field pins dislocations; interstitial loops cause irradiation hardening, swelling and embrittlement.',
+ diff:'Extremely mobile — migration energies of only ~0.1 eV — so they dominate transport during and after irradiation.',
+ elec:'Potent electron scatterer; resistivity recovery on annealing maps the stages of radiation-damage healing.',
+ ex:'Frenkel-pair accumulation in reactor pressure-vessel steels shifts the ductile–brittle transition temperature — a life-limiting effect in nuclear plants.',
+ nums:'E_f ≈ 2–4 eV  ·  E_m ≈ 0.1 eV\nvolume expansion ~1–2 Ω per defect\nsource: displacement cascades'},
+substitutional:{name:'Substitutional impurity', dim:'0D', group:'0D',
+ mech:'A foreign atom replaces a host atom on a regular lattice site. A size misfit (here an oversized solute) dilates the surrounding lattice; a modulus misfit additionally changes local stiffness.',
+ form:'Introduced deliberately by alloying. Solubility follows the Hume-Rothery rules: size difference < 15 %, similar electronegativity and valence, same crystal structure favour extended solid solution.',
+ mechP:'Solid-solution strengthening: solute strain fields impede dislocation glide; Δσ scales roughly with c^(1/2)–c^(2/3) and misfit.',
+ diff:'Migrates by the vacancy mechanism — slow, with activation energy near that of self-diffusion.',
+ elec:'Alloy scattering raises resistivity (Nordheim rule, ∝ c(1−c)); the reason constantan (Cu–45Ni) is used for resistors.',
+ ex:'Zn in Cu (α-brass) and Mg in Al 5xxx alloys: classic solid-solution strengthened, formable engineering alloys.',
+ nums:'Hume-Rothery: Δr < 15 %\nΔσ_y ∝ ε_misfit^(3/2) c^(1/2)\nρ ∝ c(1−c) (Nordheim)'},
+interstitial_imp:{name:'Interstitial impurity', dim:'0D', group:'0D',
+ mech:'A small atom (C, N, H, O) occupies an interstitial hole between host atoms. Even small atoms exceed the hole size, so the neighbouring host atoms are pushed apart — in BCC iron the octahedral site distorts tetragonally along one cube axis.',
+ form:'Dissolved during melting, carburizing, nitriding or electrochemical charging. Solubility is small (C in α-Fe: 0.022 wt% max) and strongly temperature dependent.',
+ mechP:'Per atom the most potent strengthener: tetragonal distortions interact with both edge and screw dislocations; Cottrell atmospheres lock dislocations, producing the sharp yield point and strain aging of mild steel.',
+ diff:'Interstitials hop directly between holes without needing vacancies — orders of magnitude faster than substitutional diffusion (C in α-Fe: Q ≈ 0.87 eV).',
+ elec:'Raises resistivity and, in semiconductors, interstitial dopants/impurities create deep levels that trap carriers.',
+ ex:'Carbon in steel: interstitial C stabilizes and strengthens martensite (its tetragonality is carbon trapped on one octahedral sublattice) — the foundation of hardened steel.',
+ nums:'C in α-Fe: c_max = 0.022 wt%\nQ_diff ≈ 0.87 eV → D(20 °C) ≈ 10⁻¹⁶ m²/s\nmartensite c/a = 1 + 0.045 wt%C'},
+edge:{name:'Edge dislocation', dim:'1D', group:'1D',
+ mech:'An extra half-plane of atoms terminates inside the crystal; its lower edge is the dislocation line. The Burgers vector b is perpendicular to the line. Above the slip plane the lattice is squeezed (compression), below it is stretched (tension).',
+ form:'Nucleated at stress concentrators, grown-in during solidification, and multiplied during plastic flow by Frank–Read sources. Annealed metals contain ~10¹⁰ m⁻² of line; heavily cold-worked metals ~10¹⁵ m⁻².',
+ mechP:'Dislocation glide is the mechanism of metal plasticity: bonds switch one row at a time, so crystals yield at ~10⁻⁴ of the ideal shear strength. Work hardening comes from dislocations obstructing each other.',
+ diff:'The dilated core is a fast “pipe-diffusion” path; climb (absorbing/emitting vacancies) lets edges move out of their slip plane during creep.',
+ elec:'Moderate electron scattering; in semiconductors the dangling-bond core introduces deep states that degrade devices.',
+ ex:'Strain hardening of aluminium beverage-can stock: rolling raises dislocation density ~10⁵-fold, tripling strength before the final temper.',
+ nums:'b ⊥ line   ·  glide plane: contains b & line\nτ_Peierls ≈ 10⁻⁵–10⁻⁴ G\nρ_disl: 10¹⁰ → 10¹⁵ m⁻² (cold work)'},
+screw:{name:'Screw dislocation', dim:'1D', group:'1D',
+ mech:'The lattice planes spiral around the dislocation line like a helical ramp: one full circuit around the line advances you by one Burgers vector, which here lies parallel to the line. The stress field is pure shear — no hydrostatic part.',
+ form:'Created by the same sources as edge dislocations; the screw segments of expanding loops. Growth spirals on crystal surfaces are the visible signature of a screw threading the surface.',
+ mechP:'Screws can cross-slip onto intersecting planes because no unique glide plane is defined — this controls dynamic recovery and the wavy-slip character of high-SFE metals like Al.',
+ diff:'No dilatation, so little pressure-driven segregation; core remains a modest fast-diffusion path.',
+ elec:'Scatters electrons; screw dislocations in GaN underlie reverse-bias leakage in LEDs.',
+ ex:'Spiral growth steps on SiC and quartz crystals — whole crystals grow at low supersaturation only because a screw dislocation supplies a never-ending step.',
+ nums:'b ∥ line  ·  any plane containing b can glide\nσ = pure shear, τ = Gb / 2πr\ncross-slip ⇒ wavy slip, recovery'},
+mixed:{name:'Mixed dislocation', dim:'1D', group:'1D',
+ mech:'A general dislocation whose Burgers vector lies at an angle 0°–90° to the line: it carries simultaneous edge character (extra half-plane, dilatational field) and screw character (helical twist). Real dislocations are curved loops whose character varies continuously along the line.',
+ form:'Any expanding dislocation loop is mixed almost everywhere — pure edge and pure screw exist only at four special points of a circular loop.',
+ mechP:'Edge and screw segments of one loop move with different mobilities, shaping loop geometry; junction formation between mixed dislocations builds the forest that work-hardens metals.',
+ diff:'The edge component contributes dilatation and climbs; the screw component permits cross-slip — mixed lines do both, enabling complex recovery paths.',
+ elec:'Comparable scattering to its edge/screw components.',
+ ex:'TEM images of deformed Cu and Al show tangled, curved mixed dislocations — the “forest” whose density sets flow stress via τ = αGb√ρ.',
+ nums:'character angle β = ∠(b, line)\nu = u_edge·cos β + u_screw·sin β\nτ_flow = α G b √ρ  (α ≈ 0.3)'},
+gb:{name:'Grain boundary', dim:'2D', group:'2D',
+ mech:'The interface where two crystals (grains) of different orientation meet. A few atom-widths thick, its atoms sit in compromise positions with disturbed coordination — more open and energetic than the lattice on either side.',
+ form:'Inherited from solidification (each nucleus becomes a grain) and from recrystallization after deformation. Boundaries migrate during annealing: grain growth lowers total boundary area and energy.',
+ mechP:'Boundaries block dislocations, so strength rises as grains shrink — Hall–Petch: σ_y = σ₀ + k·d^(−1/2). At high temperature the same boundaries slide and cavitate, causing creep failure.',
+ diff:'Open boundary cores are diffusion highways: D_gb exceeds lattice diffusion by 4–6 orders of magnitude at moderate T (Coble creep, sintering).',
+ elec:'Scatters electrons (limits conductivity of fine-grained interconnects) and forms barriers/recombination sites in solar-cell silicon.',
+ ex:'Jet-engine turbine blades are grown as single crystals precisely to eliminate grain boundaries, the weak links for creep and cavitation at 1000 °C.',
+ nums:'Hall–Petch: σ_y = σ₀ + k d^(−1/2)\nγ_HAGB ≈ 0.3–0.9 J/m²\nD_gb / D_lattice ≈ 10⁴–10⁶'},
+lagb:{name:'Low-angle grain boundary', dim:'2D', group:'2D',
+ mech:'For misorientations below ~10–15° the boundary resolves into a periodic wall of discrete edge dislocations: a symmetric tilt boundary with one dislocation every D = b / θ. Between dislocations the lattice matches almost perfectly.',
+ form:'Forms when glide dislocations of one sign climb into vertical walls (polygonization) during recovery, dividing a deformed grain into subgrains.',
+ mechP:'A weak obstacle to slip compared with high-angle boundaries; subgrain size still contributes to strength and controls creep resistance.',
+ diff:'Pipe diffusion along the discrete dislocation cores; far less transport than a continuous high-angle boundary.',
+ elec:'Mild scattering, proportional to the dislocation content b/D = θ.',
+ ex:'Subgrain (polygonized) walls in crept ferritic boiler steels — their spacing is used to back-calculate service stress in failure analysis.',
+ nums:'D = b / θ  (θ in rad)\nθ = 2° → wall every ~29b\nγ ∝ θ(A − ln θ)  (Read–Shockley)'},
+hagb:{name:'High-angle grain boundary', dim:'2D', group:'2D',
+ mech:'Above ~15° misorientation the dislocation cores would overlap, so the description changes: the boundary is a thin slab of disordered, openly packed material with broken coordination — its energy nearly independent of angle (except special CSL orientations like Σ3).',
+ form:'The general boundary of polycrystals, created at solidification and recrystallization; mobile at high temperature, driving grain growth.',
+ mechP:'Strong barrier to slip (full Hall–Petch effect); preferred site for segregation, precipitation, corrosion attack and cavitation.',
+ diff:'Fast short-circuit diffusion path; controls Coble creep and low-temperature sintering.',
+ elec:'Significant carrier scattering; in oxide ceramics, charged boundaries create double-Schottky barriers (basis of ZnO varistors).',
+ ex:'Nanocrystalline nickel (d ≈ 20 nm) reaches ~5× the yield strength of coarse-grained Ni — almost entirely a high-angle boundary effect.',
+ nums:'θ > 15°  ·  γ ≈ 0.5–0.9 J/m²\nspecial CSL: Σ3, Σ5, Σ9 …\nsegregation: S, P, Bi embrittle'},
+twin:{name:'Twin boundary', dim:'2D', group:'2D',
+ mech:'A special mirror boundary: atoms on one side occupy exact mirror positions of the parent lattice across the twin plane. Because the interface is coherent (atoms match plane-for-plane), its energy is far lower than a general boundary.',
+ form:'Annealing twins form by growth accidents on {111} during recrystallization of low-SFE FCC metals; deformation twins form by cooperative shear when slip is hard — low temperature, high rate, or few slip systems (HCP).',
+ mechP:'Twin boundaries block dislocations like grain boundaries yet barely scatter electrons — exploited in nanotwinned Cu (strength of steel, conductivity of copper) and TWIP steels, where twinning sustains enormous work hardening.',
+ diff:'Coherent interface, nearly bulk-like: negligible short-circuit diffusion.',
+ elec:'Minimal scattering — the key advantage of nanotwinned conductors.',
+ ex:'Magnesium alloys deform largely by {10-12} extension twinning, the origin of their strong tension–compression asymmetry in car-body and biomedical applications.',
+ nums:'FCC twin plane {111} · HCP {10-12}\nγ_twin ≈ γ_GB / 10–30\nTWIP steel: εu > 50 %'},
+sf:{name:'Stacking fault', dim:'2D', group:'2D',
+ mech:'FCC crystals stack close-packed {111} layers …ABCABC…; a stacking fault is a local error in this sequence. Shearing all layers above one plane by a Shockley partial vector turns …ABC|ABC… into …ABCAB|ABC… — a two-layer ribbon of HCP-like stacking inside the FCC crystal.',
+ form:'Created when a perfect dislocation dissociates into two Shockley partials separated by fault ribbon, by vacancy-disc collapse (intrinsic) or interstitial-disc insertion (extrinsic), and by growth errors.',
+ mechP:'Stacking-fault energy (SFE) is the master variable of FCC plasticity: low SFE → wide ribbons → cross-slip is hard → planar slip, strong work hardening and twinning (austenitic steels, brass); high SFE → easy cross-slip and recovery (Al).',
+ diff:'Negligible direct effect; indirectly controls climb/cross-slip and hence creep behaviour.',
+ elec:'Weak scattering; in semiconductors faults bounded by partials create gap states relevant to SiC and GaN devices.',
+ ex:'304 stainless steel (SFE ≈ 20 mJ/m²) deforms by planar slip and deformation twinning — the source of its outstanding ductility and work-hardening rate.',
+ nums:'fault: ABCAB|ABC (intrinsic)\nd_partial ≈ G b₁·b₂ / 2π·SFE\nSFE: Al ≈ 160, Cu ≈ 45, 304SS ≈ 20 mJ/m²'},
+};
+
+const DEFECT_ORDER = ['vacancy','interstitial_self','substitutional','interstitial_imp','edge','screw','mixed','gb','lagb','hagb','twin','sf'];
+
+/* per-defect UI configuration */
+const UI = {
+vacancy:        {struct:true,  morph:true,  stress:false, sliders:[{id:'relax',label:'Relaxation exaggeration',min:0,max:2.5,step:0.05,val:1,fmt:v=>v.toFixed(2)+'×'}], anims:[{id:'form',label:'▶ Animate defect formation'}]},
+interstitial_self:{struct:true,morph:true,  stress:false, sliders:[{id:'relax',label:'Relaxation exaggeration',min:0,max:2.5,step:0.05,val:1,fmt:v=>v.toFixed(2)+'×'}], anims:[{id:'form',label:'▶ Animate defect formation'}]},
+substitutional: {struct:true,  morph:true,  stress:false, sliders:[{id:'relax',label:'Relaxation exaggeration',min:0,max:2.5,step:0.05,val:1,fmt:v=>v.toFixed(2)+'×'}], anims:[{id:'form',label:'▶ Animate defect formation'}]},
+interstitial_imp:{struct:true, morph:true,  stress:false, sliders:[{id:'relax',label:'Relaxation exaggeration',min:0,max:2.5,step:0.05,val:1,fmt:v=>v.toFixed(2)+'×'}], anims:[{id:'form',label:'▶ Animate defect formation'}]},
+edge:           {struct:false, morph:true,  stress:true,  sliders:[], anims:[{id:'form',label:'▶ Animate formation'},{id:'burgers',label:'◎ Trace Burgers circuit'},{id:'glide',label:'⇄ Glide under shear'}]},
+screw:          {struct:false, morph:true,  stress:true,  sliders:[], anims:[{id:'form',label:'▶ Animate shear formation'},{id:'glide',label:'⇄ Glide under shear'}]},
+mixed:          {struct:false, morph:true,  stress:true,  sliders:[{id:'beta',label:'Character angle β',min:0,max:90,step:1,val:45,fmt:v=>v+'°'}], anims:[{id:'form',label:'▶ Animate formation'},{id:'burgers',label:'◎ Trace Burgers circuit'},{id:'glide',label:'⇄ Glide under shear'}]},
+gb:             {struct:false, morph:false, stress:false, sliders:[{id:'theta',label:'Misorientation θ',min:5,max:45,step:0.5,val:18,fmt:v=>v.toFixed(1)+'°'}], anims:[{id:'migrate',label:'⇄ Migrate boundary (grain growth)'}], presets:[{label:'Low-angle 7°',set:{theta:7}},{label:'High-angle 32°',set:{theta:32}}]},
+lagb:           {struct:false, morph:false, stress:false, sliders:[{id:'theta',label:'Misorientation θ',min:3,max:14,step:0.5,val:7,fmt:v=>v.toFixed(1)+'°'}], anims:[{id:'migrate',label:'⇄ Migrate boundary'}]},
+hagb:           {struct:false, morph:false, stress:false, sliders:[{id:'theta',label:'Misorientation θ',min:16,max:45,step:0.5,val:32,fmt:v=>v.toFixed(1)+'°'}], anims:[{id:'migrate',label:'⇄ Migrate boundary'}]},
+twin:           {struct:false, morph:true,  stress:false, sliders:[{id:'phi',label:'Lattice tilt φ',min:10,max:30,step:1,val:20,fmt:v=>v+'°'}], anims:[{id:'form',label:'▶ Animate twinning shear'}]},
+sf:             {struct:false, morph:true,  stress:false, sliders:[{id:'flayer',label:'Fault plane above layer',min:3,max:6,step:1,val:5,fmt:v=>'L'+v}], anims:[{id:'form',label:'▶ Animate fault shear'}]},
+};
+
+/* guided tours */
+const TOURS = {
+vacancy:[
+ {t:'A perfect crystal',b:'Drag to rotate, scroll to zoom. Every site of this lattice is occupied. Slide “Perfect ⇌ defective” or press Next to create the defect.',set:{morph:0,labels:true}},
+ {t:'Remove one atom',b:'One atom escapes to the surface, leaving a vacancy. The translucent shell marks the empty site.',run:'form'},
+ {t:'Local relaxation & strain',b:'Nearest neighbours relax inward by a few percent. Colour now encodes displacement magnitude |u| — the strain field decays rapidly with distance.',set:{strain:true,vec:true}},
+ {t:'Why it matters',b:'Atoms diffuse by hopping into vacancies, so every heat treatment — annealing, age hardening, sintering — runs on vacancy motion. Check the dashboard for numbers.',set:{strain:false,vec:false}}],
+interstitial_self:[
+ {t:'Squeezing an atom in',b:'A host atom is forced into an octahedral hole far smaller than itself. Press Next to insert it.',set:{morph:0}},
+ {t:'Massive distortion',b:'The cage of neighbours is shoved outward — the strain field (now coloured) is much stronger and longer-ranged than a vacancy’s.',run:'form',set:{strain:true}},
+ {t:'A radiation defect',b:'Formation costs 2–4 eV, so these exist mainly where collisions create them: inside reactors and under ion implantation, as Frenkel pairs.',set:{vec:true}}],
+substitutional:[
+ {t:'Alloying on the lattice',b:'A foreign atom (gold) takes over a normal lattice site. Press Next to swap it in.',set:{morph:0,labels:true}},
+ {t:'Misfit strain',b:'The oversized solute dilates its surroundings. This strain field is what dislocations feel — the origin of solid-solution strengthening.',run:'form',set:{strain:true}},
+ {t:'Design rules',b:'Hume-Rothery: keep size misfit under ~15 % and chemistry similar for wide solubility. Brass (Zn in Cu) is the textbook case.'}],
+interstitial_imp:[
+ {t:'Small atoms, big holes?',b:'Carbon, nitrogen and hydrogen are small enough to live between host atoms — but the holes are still smaller than they are.',set:{morph:0}},
+ {t:'Insert a carbon atom',b:'The teal atom enters an interstitial hole; the nearest host atoms are pushed apart. In BCC iron this distortion is tetragonal — it points along one cube axis.',run:'form',set:{strain:true}},
+ {t:'The defect that makes steel',b:'Interstitial carbon pins dislocations (yield point of mild steel) and, trapped in martensite, gives quenched steel its hardness.',set:{labels:true}}],
+edge:[
+ {t:'Find the extra half-plane',b:'Plane shading is on: follow the vertical columns and find the one that terminates in mid-crystal. Its lower edge is the dislocation line (front view helps).',set:{planes:true,view:'front',morph:1}},
+ {t:'The Burgers circuit',b:'Step atom-to-atom in a loop that would close in a perfect crystal: right, up, left, down. Around a dislocation the circuit fails to close — the closure failure is the Burgers vector b.',run:'burgers'},
+ {t:'Compression & tension',b:'Stress colouring: blue = compression (above the slip plane, where the extra half-plane crowds atoms), red = tension below. This dipolar field is how dislocations “see” solutes and each other.',set:{stress:true}},
+ {t:'Glide: plasticity in action',b:'Under shear the dislocation sweeps along its slip plane; bonds switch one column at a time. When it exits, the crystal has slipped permanently by exactly b.',run:'glide',set:{stress:false}}],
+screw:[
+ {t:'A helical ramp',b:'Layer shading is on. Orbit around the vertical core: the horizontal planes are not flat — they spiral, climbing one layer per circuit.',set:{planes:true,morph:1}},
+ {t:'Shear it into existence',b:'Watch the crystal shear: the front half displaces along the line direction, twisting the planes into a helix. b is parallel to the line.',run:'form'},
+ {t:'Pure shear field',b:'Colour shows shear-stress magnitude τ = Gb/2πr — no compression or tension anywhere, which is why screws can cross-slip onto any plane containing b.',set:{stress:true}}],
+mixed:[
+ {t:'Between edge and screw',b:'The character angle β between b and the line is adjustable. β = 0° is pure screw behaviour here at 90° pure edge — drag the slider and watch the field morph.',set:{planes:true}},
+ {t:'Both characters at once',b:'At β = 45° you can find a faint terminating half-plane and a helical twist in the same crystal. Real dislocation loops are mixed almost everywhere.',set:{stress:true}},
+ {t:'Glide',b:'The mixed line glides like its components; its edge part feels hydrostatic stresses, its screw part can cross-slip.',run:'glide'}],
+gb:[
+ {t:'Two crystals meet',b:'Two grains, tilted ±θ/2, join along a boundary. Hover atoms near the interface — they sit in compromise positions with broken coordination.',set:{labels:true}},
+ {t:'Turn the misorientation knob',b:'Drag θ from 5° to 45°. At low angles the boundary is a neat row of misfit centres; at high angles it becomes a continuous disordered slab.'},
+ {t:'Boundary migration = grain growth',b:'During annealing, boundaries move so the favourably-oriented grain consumes its neighbour. Watch atoms re-register from one orientation to the other as the boundary sweeps past.',run:'migrate'},
+ {t:'Hall–Petch',b:'Each boundary is a wall a slipping dislocation cannot easily cross: σ_y = σ₀ + k d^(−1/2). Halve the grain size, raise the strength — see the dashboard.'}],
+lagb:[
+ {t:'A wall of dislocations',b:'At small θ the boundary is literally a vertical stack of edge dislocations, one every D = b/θ. Find the periodic misfit centres along the interface.',set:{labels:true}},
+ {t:'Read–Shockley geometry',b:'Drag θ: the misfit centres pack closer as θ grows (D = b/θ, shown in the HUD). Beyond ~15° the cores would overlap — the description must change.'},
+ {t:'Where they come from',b:'Recovery: glide dislocations of one sign climb into walls (polygonization), dividing a bent crystal into strain-free subgrains.'}],
+hagb:[
+ {t:'A disordered slab',b:'At 32° no dislocation description survives: the interface is a thin layer of openly packed, badly coordinated atoms. Hover to inspect them.',set:{labels:true}},
+ {t:'Energy and consequences',b:'Open structure ⇒ high energy (~0.5–0.9 J/m²), fast diffusion, easy segregation and corrosion attack — and a strong obstacle to slip.'},
+ {t:'Migration',b:'High-angle boundaries are the mobile ones: they sweep through the lattice during recrystallization and grain growth.',run:'migrate'}],
+twin:[
+ {t:'A mirror in the crystal',b:'Look along the atom rows: left of the boundary they tilt one way, right of it the exact mirror. The interface plane is the twin plane.',set:{labels:true,morph:1}},
+ {t:'Twinning shear',b:'Deformation twins form in milliseconds by a coordinated shear — every atom in the twin moves a fraction of a spacing. Watch the parent shear into the twin orientation.',run:'form'},
+ {t:'Cheap, strong, conductive',b:'Coherent twins cost ~1/20 of a grain boundary’s energy yet still block dislocations — exploited in nanotwinned Cu and TWIP steels.'}],
+sf:[
+ {t:'Reading the stacking code',b:'FCC = close-packed layers repeating ABCABC… Each layer is coloured and lettered by its site (A, B or C). Confirm the perfect sequence on the right edge.',set:{labels:true,morph:0,view:'front'}},
+ {t:'Shear in a fault',b:'Slide everything above one plane by a Shockley partial vector: C-sites become A-sites, A→B, B→C. The sequence is now ABCAB|ABC — a fault.',run:'form'},
+ {t:'A ribbon of HCP',b:'Find the “B A B” motif at the fault: two layers stack like HCP inside the FCC crystal. Its energy per area is the stacking-fault energy (SFE).',set:{strain:false}},
+ {t:'SFE runs FCC metallurgy',b:'Low SFE (steel 304, brass): wide ribbons, planar slip, twinning, huge work hardening. High SFE (Al): narrow ribbons, easy cross-slip, fast recovery.'}],
+};
+
+/* =====================================================================
+   2. THREE.JS SETUP
+===================================================================== */
+const stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.localClippingEnabled = true;
+renderer.outputEncoding = THREE.sRGBEncoding;
+stage.insertBefore(renderer.domElement, stage.firstChild);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
+
+scene.add(new THREE.HemisphereLight(0xCBD8EA, 0x2A2F3A, 0.85));
+const key = new THREE.DirectionalLight(0xFFF3E6, 0.9); key.position.set(8,14,10); scene.add(key);
+const rim = new THREE.DirectionalLight(0x7FA2D8, 0.35); rim.position.set(-10,-4,-8); scene.add(rim);
+
+/* ---- minimal orbit controls (rotate / pan / pinch-zoom) ---- */
+const orbit = {
+  target:V3(0,0,0), r:26, th:0.62, ph:1.12, ptrs:new Map(), lastPinch:0,
+  apply(){
+    this.ph = clamp(this.ph, 0.05, Math.PI-0.05);
+    this.r = clamp(this.r, 4, 140);
+    const sp = new THREE.Spherical(this.r, this.ph, this.th);
+    camera.position.setFromSpherical(sp).add(this.target);
+    camera.lookAt(this.target);
+  },
+  pan(dx,dy){
+    const f = this.r*0.0016;
+    const right = V3().setFromMatrixColumn(camera.matrix,0);
+    const up = V3().setFromMatrixColumn(camera.matrix,1);
+    this.target.addScaledVector(right,-dx*f).addScaledVector(up,dy*f);
+  }
+};
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e=>{ cv.setPointerCapture(e.pointerId); orbit.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button}); });
+cv.addEventListener('pointerup',   e=>orbit.ptrs.delete(e.pointerId));
+cv.addEventListener('pointercancel', e=>orbit.ptrs.delete(e.pointerId));
+cv.addEventListener('pointermove', e=>{
+  pickXY.x=e.clientX; pickXY.y=e.clientY; needPick=true;
+  if(!orbit.ptrs.has(e.pointerId)) return;
+  const p = orbit.ptrs.get(e.pointerId);
+  const dx=e.clientX-p.x, dy=e.clientY-p.y; p.x=e.clientX; p.y=e.clientY;
+  if(orbit.ptrs.size===2){
+    const pts=[...orbit.ptrs.values()];
+    const d=Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+    if(orbit.lastPinch>0) orbit.r *= orbit.lastPinch/d;
+    orbit.lastPinch=d;
+    orbit.pan(dx*0.5, dy*0.5);
+  } else if(p.b===2 || e.shiftKey){ orbit.pan(dx,dy); }
+  else { orbit.th -= dx*0.0055; orbit.ph -= dy*0.0055; }
+  orbit.apply();
+});
+cv.addEventListener('pointerup', ()=>orbit.lastPinch=0);
+cv.addEventListener('wheel', e=>{ e.preventDefault(); orbit.r *= 1+clamp(e.deltaY,-120,120)*0.0012; orbit.apply(); }, {passive:false});
+cv.addEventListener('contextmenu', e=>e.preventDefault());
+
+/* mini axes inset */
+const axScene = new THREE.Scene();
+const axCam = new THREE.PerspectiveCamera(40,1,0.1,10); axCam.position.z=3.2;
+axScene.add(new THREE.AxesHelper(1.15));
+axScene.add(new THREE.AmbientLight(0xffffff,1));
+
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+/* =====================================================================
+   3. STATE
+===================================================================== */
+const S = {
+  defect:'vacancy', structure:'FCC',
+  morph:1, labels:true, strain:false, stress:false, vec:false, ghost:false,
+  planes:false, trans:false, iso:false,
+  slice:false, sliceAxis:'z', slicePos:0.15,
+  atomRad:0.32,
+  params:{},                      // per-defect slider values
+  anim:null,                      // {mode, t, dur, loop}
+};
+
+/* =====================================================================
+   4. LATTICE & DEFECT BUILDERS
+   model = { atoms:[{p,q,color,r0,r1,appear,tag,plane,dDef}], labels:[],
+             stressAt(v)|null, dyn(update fns)|null, bounds, metrics:[],
+             vacShell:V3|null, planesNote, seq:fn|null }
+===================================================================== */
+let model = null;
+
+function latticePoints(structure, a=1){
+  const pts=[];
+  if(structure==='FCC'){
+    const n=4, basis=[[0,0,0],[.5,.5,0],[.5,0,.5],[0,.5,.5]];
+    for(let i=0;i<=n;i++)for(let j=0;j<=n;j++)for(let k=0;k<=n;k++)
+      for(const b of basis){
+        const x=i+b[0], y=j+b[1], z=k+b[2];
+        if(x>n||y>n||z>n) continue;
+        pts.push({p:V3((x-n/2)*a,(y-n/2)*a,(z-n/2)*a), cell:[i,j,k], plane:Math.round(y*2)});
+      }
+  } else if(structure==='BCC'){
+    const n=5, basis=[[0,0,0],[.5,.5,.5]];
+    for(let i=0;i<=n;i++)for(let j=0;j<=n;j++)for(let k=0;k<=n;k++)
+      for(const b of basis){
+        const x=i+b[0], y=j+b[1], z=k+b[2];
+        if(x>n||y>n||z>n) continue;
+        pts.push({p:V3((x-n/2)*a,(y-n/2)*a,(z-n/2)*a), cell:[i,j,k], plane:Math.round(y*2)});
+      }
+  } else { // HCP
+    const c=1.633*a, nx=5, ny=5, nl=5;
+    const a1=V3(a,0,0), a2=V3(a*0.5, a*Math.SQRT1_2*1.2247, 0); // a*(.5, √3/2)
+    a2.set(a*0.5, a*0.8660254, 0);
+    const offB = a1.clone().add(a2).multiplyScalar(1/3);
+    for(let l=0;l<=nl;l++){
+      const off = (l%2? offB : V3(0,0,0));
+      for(let i=-1;i<=nx;i++)for(let j=-1;j<=ny;j++){
+        const v = a1.clone().multiplyScalar(i).add(a2.clone().multiplyScalar(j)).add(off);
+        v.z = (l-nl/2)*c/2;
+        v.x -= (nx*a + ny*a*0.5)/2 - a; v.y -= ny*a*0.8660254/2;
+        if(Math.abs(v.x)>2.8*a || Math.abs(v.y)>2.6*a) continue;
+        pts.push({p:v, cell:[i,j,l], plane:l});
+      }
+    }
+  }
+  return pts;
+}
+
+/* ---- 0D point defects ---- */
+function buildPoint(kind){
+  const a=1, relax=(S.params.relax??1);
+  const st=S.structure, pts=latticePoints(st,a);
+  const ctr=V3(0,0,0);
+  // defect centre site: atom nearest centre
+  let ci=0,cd=1e9;
+  pts.forEach((pt,i)=>{const d=pt.p.distanceToSquared(ctr); if(d<cd){cd=d;ci=i;}});
+  const cPos=pts[ci].p.clone();
+  // interstitial hole position
+  let hole;
+  if(st==='FCC') hole = cPos.clone().add(V3(.5,.5,.5).multiplyScalar(a));
+  else if(st==='BCC') hole = cPos.clone().add(V3(.5,.5,0).multiplyScalar(a));
+  else hole = cPos.clone().add(V3(.5*a, .289*a, .408*a));
+  const rnn = (st==='FCC')?a*Math.SQRT1_2:(st==='BCC')?a*Math.sqrt(3)/2:a;
+
+  const atoms=[]; const labels=[]; let vacShell=null; let defC=cPos;
+  const pushHost=(pt,i)=>{
+    const at={p:pt.p.clone(), q:pt.p.clone(), color:COL.host, r0:1, r1:1, appear:0,
+              tag:'host atom ('+st+')', plane:pt.plane, dDef:0};
+    atoms.push(at); return at;
+  };
+
+  if(kind==='vacancy'){
+    pts.forEach((pt,i)=>{
+      const at=pushHost(pt,i);
+      if(i===ci){ at.appear=-1; at.tag='atom removed → vacancy'; return; }
+      const d=at.p.distanceTo(cPos);
+      if(d<2.4*rnn){
+        const dir=cPos.clone().sub(at.p).normalize();
+        const mag=0.13*relax*Math.exp(-(d-rnn)/(0.7*rnn));
+        at.q.addScaledVector(dir,mag);
+        if(d<1.15*rnn) at.tag='nearest neighbour — relaxes inward';
+      }
+    });
+    vacShell=cPos; labels.push({pos:cPos.clone().add(V3(0,0.9,0)),text:'vacancy',col:'#F0B27A'});
+  }
+  if(kind==='interstitial_self'){
+    defC=hole;
+    pts.forEach((pt)=>{ const at=pushHost(pt);
+      const d=at.p.distanceTo(hole);
+      if(d<2.6*rnn){
+        const dir=at.p.clone().sub(hole).normalize();
+        at.q.addScaledVector(dir, 0.26*relax*Math.exp(-(d-0.5*rnn)/(0.8*rnn)));
+        if(d<0.95*rnn) at.tag='cage atom — pushed outward';
+      }});
+    atoms.push({p:hole.clone(), q:hole.clone(), color:COL.inter, r0:1, r1:1, appear:1,
+                tag:'self-interstitial (octahedral site)', plane:-1, dDef:0});
+    labels.push({pos:hole.clone().add(V3(0,0.95,0)),text:'self-interstitial',col:'#7BE3D2'});
+  }
+  if(kind==='substitutional'){
+    pts.forEach((pt,i)=>{ const at=pushHost(pt);
+      if(i===ci){ at.color=COL.solute; at.r1=1.22; at.tag='oversized solute on lattice site'; return; }
+      const d=at.p.distanceTo(cPos);
+      if(d<2.2*rnn){
+        const dir=at.p.clone().sub(cPos).normalize();
+        at.q.addScaledVector(dir, 0.09*relax*Math.exp(-(d-rnn)/(0.7*rnn)));
+      }});
+    labels.push({pos:cPos.clone().add(V3(0,0.95,0)),text:'substitutional solute',col:'#F2C063'});
+  }
+  if(kind==='interstitial_imp'){
+    defC=hole;
+    pts.forEach((pt)=>{ const at=pushHost(pt);
+      const d=at.p.distanceTo(hole);
+      if(d<2.0*rnn){
+        const dir=at.p.clone().sub(hole).normalize();
+        at.q.addScaledVector(dir, 0.17*relax*Math.exp(-(d-0.5*rnn)/(0.6*rnn)));
+        if(d<0.8*rnn) at.tag='host atom — tetragonal push';
+      }});
+    atoms.push({p:hole.clone(), q:hole.clone(), color:COL.small, r0:0.46, r1:0.46, appear:1,
+                tag:'interstitial carbon (octahedral site)', plane:-1, dDef:0});
+    labels.push({pos:hole.clone().add(V3(0,0.8,0)),text:'interstitial C',col:'#7BE3D2'});
+  }
+  atoms.forEach(at=>at.dDef=at.q.distanceTo(defC));
+  const m = {atoms, labels, stressAt:null, dyn:null, vacShell, center:defC,
+    metrics:[['structure',st],['defect',INFO[kind].name],['a (model)','1.00'],['relax. exagg.',(relax).toFixed(2)+'×']],
+    fit:13, planesNote:'shading: (0k0)-type planes'};
+  return m;
+}
+
+/* ---- 1D dislocations (simple-cubic model lattice for clarity) ---- */
+function dislocField(beta /*deg*/){
+  const nu=0.30, b=1.0, br=beta*Math.PI/180;
+  const eAmp=Math.cos(0), sAmp=0; // placeholder
+  return (x,y)=>{
+    const r2=Math.max(x*x+y*y, 0.18);
+    const th=Math.atan2(y,x);
+    // edge component (b_x = b·sinβ? convention: β = angle between b and line; edge fraction = sinβ)
+    const fe=Math.sin(br), fs=Math.cos(br);
+    const ux = fe * b/(2*Math.PI) * ( th + (x*y)/(2*(1-nu)*r2) );
+    const uy = -fe * b/(2*Math.PI) * ( (1-2*nu)/(4*(1-nu))*Math.log(r2) + (x*x-y*y)/(4*(1-nu)*r2) );
+    const uz = fs * b/(2*Math.PI) * th;
+    return [ux,uy,uz];
+  };
+}
+function buildDislocation(kind){
+  const beta = kind==='edge'?90: kind==='screw'?0 : (S.params.beta??45);
+  const a=1, nx=24, ny=16, nz= kind==='edge'?4:8;
+  const field=dislocField(beta);
+  const atoms=[], idx={};
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)for(let k=0;k<nz;k++){
+    const p=V3((i+0.5-nx/2)*a,(j+0.5-ny/2)*a,(k+0.5-nz/2)*a);
+    const at={p, q:p.clone(), color:COL.host, r0:1,r1:1, appear:0,
+      tag:(kind==='screw'?'host atom — layer k='+k:'host atom — plane i='+i),
+      plane:(kind==='screw'? k : i), dDef:0, ij:[i,j,k]};
+    atoms.push(at); idx[i+','+j+','+k]=at;
+  }
+  const dyn={coreX:0, beta,
+    update(){
+      const f=dislocField(this.beta);
+      for(const at of atoms){
+        const u=f(at.p.x-this.coreX, at.p.y);
+        at.q.set(at.p.x+u[0], at.p.y+u[1], at.p.z+u[2]);
+        at.dDef=Math.hypot(at.p.x-this.coreX, at.p.y);
+      }
+    }};
+  dyn.update();
+  const fe=Math.sin(beta*Math.PI/180), fs=Math.cos(beta*Math.PI/180);
+  const stressAt=v=>{
+    const x=v.x-dyn.coreX, y=v.y, r2=Math.max(x*x+y*y,0.25);
+    const sh = -1.45*y/r2*fe;                  // hydrostatic (edge part): + = tension
+    const tz = 0.9/Math.sqrt(r2)*fs;           // screw shear magnitude
+    if(fe>0.15 && fs>0.15) return clamp(sh + Math.sign(sh||1)*0, -1,1); // mixed: show hydrostatic
+    return fe>fs ? clamp(sh,-1,1) : clamp(tz,0,1)* (kind==='screw'?1:1);
+  };
+  const labels=[{pos:V3(dyn.coreX, 0, nz/2*a+0.6), text:'dislocation line ⊙', col:'#F0B27A'},
+                {pos:V3(-nx/2+1.4, 0.55, nz/2*a+0.2), text:'slip plane', col:'#8FB7E8'}];
+  const m={atoms, labels, stressAt, dyn, vacShell:null, center:V3(0,0,0), idx, nz, a, kind,
+    metrics:[['lattice','simple cubic (model)'],['defect',INFO[kind].name],
+             ['|b|','1.0 a'],['β (b∠line)', beta+'°'],
+             ['stress', kind==='screw'?'pure shear τ=Gb/2πr':'compression ↑ / tension ↓']],
+    fit:15, planesNote: kind==='screw' ? 'shading: (001) layers — watch them spiral' : 'shading: (100) planes — find the one that ends'};
+  m.isoDist=at=>at.dDef;
+  return m;
+}
+
+/* Burgers circuit: geometric atom-to-atom steps in the deformed crystal */
+function computeBurgers(m){
+  if(!m.dyn) return null;
+  const a=m.a, kF=m.nz-1;
+  const front=m.atoms.filter(at=>at.ij[2]===kF);
+  const near=(pos)=>{ let best=null,bd=1e9;
+    for(const at of front){ const d=at.q.distanceToSquared(pos); if(d<bd){bd=d;best=at;} }
+    return bd<0.55? best:null; };
+  // start lower-left of a loop around the core
+  let cur=near(V3(m.dyn.coreX-5*a, -4.5*a, (kF+0.5-m.nz/2)*a));
+  if(!cur) return null;
+  const path=[cur.q.clone()], hi=[cur];
+  const seq=[[1,0,10],[0,1,8],[-1,0,10],[0,-1,8]];
+  for(const [dx,dy,n] of seq){
+    for(let s=0;s<n;s++){
+      const tgt=cur.q.clone().add(V3(dx*a,dy*a,0));
+      const nx=near(tgt); if(!nx) return {path, hi, fail:null};
+      cur=nx; path.push(cur.q.clone()); hi.push(cur);
+    }
+  }
+  const start=path[0], end=path[path.length-1];
+  return {path, hi, fail:{from:end.clone(), to:start.clone()}};
+}
+
+/* ---- 2D grain boundaries ---- */
+function buildGB(kind){
+  const th=(S.params.theta?? (kind==='lagb'?7:kind==='hagb'?32:18))*Math.PI/180;
+  const a=1, W=13, H=8.5, nz=3;
+  const mk=(ang,grain)=>{
+    const out=[], c=Math.cos(ang), s=Math.sin(ang);
+    for(let i=-22;i<=22;i++)for(let j=-16;j<=16;j++){
+      const x=i*a*c - j*a*s, y=i*a*s + j*a*c;
+      if(Math.abs(x)>W||Math.abs(y)>H) continue;
+      for(let k=0;k<nz;k++) out.push({p:V3(x,y,(k+0.5-nz/2)*a), grain});
+    }
+    return out;
+  };
+  const A=mk(+th/2,'A'), B=mk(-th/2,'B');
+  const atoms=[];
+  for(const o of A) atoms.push({p:o.p, q:o.p.clone(), color:COL.gA, r0:1,r1:1, appear:0, grain:'A',
+    tag:'grain A (+'+(th*90/Math.PI).toFixed(1)+'°)', plane:0, dDef:Math.abs(o.p.x), vis:true});
+  for(const o of B) atoms.push({p:o.p, q:o.p.clone(), color:COL.gB, r0:1,r1:1, appear:0, grain:'B',
+    tag:'grain B (−'+(th*90/Math.PI).toFixed(1)+'°)', plane:1, dDef:Math.abs(o.p.x), vis:true});
+  const dyn={xb:0,
+    update(){
+      const xb=this.xb;
+      const Avis=[], Bband=[];
+      for(const at of atoms){
+        at.vis = (at.grain==='A') ? at.p.x < xb + a*0.45 : at.p.x > xb - a*0.45;
+        if(at.grain==='A'&&at.vis&&Math.abs(at.p.x-xb)<1.6) Avis.push(at);
+        if(at.grain==='B'&&at.vis&&Math.abs(at.p.x-xb)<1.6) Bband.push(at);
+        at.dDef=Math.abs(at.p.x-xb);
+        if(at.dDef<1.2) at.tag='boundary atom — compromise position';
+        else at.tag = at.grain==='A'?'grain A':'grain B';
+      }
+      for(const b of Bband){ for(const v of Avis){ if(b.p.distanceToSquared(v.p)<0.42){ b.vis=false; break; } } }
+    }};
+  dyn.update();
+  const D = 1/(2*Math.sin(th/2)); // dislocation spacing in units of b
+  const labels=[{pos:V3(0,H+0.7,0),text:'grain boundary',col:'#F0B27A'},
+                {pos:V3(-W*0.55,H+0.7,0),text:'grain A',col:'#BFD0E2'},
+                {pos:V3(W*0.55,H+0.7,0),text:'grain B',col:'#9FE0D2'}];
+  const m={atoms, labels, stressAt:null, dyn, vacShell:null, center:V3(0,0,0), gbPlane:true, kind,
+    metrics:[['lattice','simple cubic (model)'],['defect',INFO[kind].name],
+             ['θ',(th*180/Math.PI).toFixed(1)+'°'],
+             ['disloc. spacing D', th<0.28? D.toFixed(1)+' b  (= b/θ)':'cores overlap (HAGB)'],
+             ['regime', th<0.26?'low-angle: dislocation wall':'high-angle: disordered slab']],
+    fit:16, planesNote:'shading: grain identity'};
+  m.isoDist=at=>at.dDef;
+  return m;
+}
+
+/* ---- twin boundary ---- */
+function buildTwin(){
+  const phi=(S.params.phi??20)*Math.PI/180, a=1, W=12.5, H=8, nz=3;
+  const c=Math.cos(phi), s=Math.sin(phi);
+  const atoms=[];
+  for(let i=-22;i<=22;i++)for(let j=-15;j<=15;j++){
+    const xp=i*a*c - j*a*s, yp=i*a*s + j*a*c;            // parent orientation +φ
+    if(Math.abs(xp)>W||Math.abs(yp)>H) continue;
+    const xm=i*a*c + j*a*s, ym=-i*a*s + j*a*c;           // mirror orientation −φ
+    for(let k=0;k<nz;k++){
+      const p=V3(xp,yp,(k+0.5-nz/2)*a);
+      const inTwin = xp>=0;
+      const q = inTwin ? V3(xm,ym,p.z) : p.clone();
+      atoms.push({p, q, color: inTwin?COL.twin:COL.host, r0:1,r1:1, appear:0,
+        tag: inTwin?'twin — mirror orientation (−φ)':'parent crystal (+φ)',
+        plane: inTwin?1:0, dDef:Math.abs(xp)});
+    }
+  }
+  // cull collisions near the boundary in the twinned state
+  const band=atoms.filter(at=>Math.abs(at.q.x)<1.3);
+  for(let u=0;u<band.length;u++)for(let v=u+1;v<band.length;v++){
+    if(band[u].cull||band[v].cull) continue;
+    if(band[u].q.distanceToSquared(band[v].q)<0.40) band[v].cull=true;
+  }
+  const kept=atoms.filter(at=>!at.cull);
+  const labels=[{pos:V3(0,H+0.8,0),text:'coherent twin boundary',col:'#F0B27A'},
+                {pos:V3(-W*0.55,H+0.8,0),text:'parent',col:'#BFD0E2'},
+                {pos:V3(W*0.55,H+0.8,0),text:'twin (mirror)',col:'#E8B084'}];
+  const m={atoms:kept, labels, stressAt:null, dyn:null, vacShell:null, center:V3(0,0,0), gbPlane:true,
+    metrics:[['lattice','simple cubic (model)'],['defect','Twin boundary'],
+             ['tilt φ',(phi*180/Math.PI).toFixed(0)+'°'],['relation','mirror across boundary plane'],
+             ['energy','γ_twin ≈ γ_GB / 10–30']],
+    fit:15.5, planesNote:'shading: parent vs twin'};
+  m.isoDist=at=>at.dDef;
+  return m;
+}
+
+/* ---- stacking fault (FCC {111} layers) ---- */
+function buildSF(){
+  const a=1, nL=9, fL=(S.params.flayer??5);     // fault above layer fL (1-indexed)
+  const a1=V3(a,0,0), a2=V3(a*0.5,a*0.8660254,0);
+  const off=[V3(0,0,0), a1.clone().add(a2).multiplyScalar(1/3), a1.clone().add(a2).multiplyScalar(2/3)];
+  const letters=['A','B','C'], colByL={A:COL.A,B:COL.B,C:COL.C};
+  const h=a*0.8164966;
+  const shift=a1.clone().add(a2).multiplyScalar(1/3); // Shockley-partial in-plane shift
+  const atoms=[], labels=[];
+  const seq0=[], seq1=[];
+  for(let l=0;l<nL;l++){
+    const L0=letters[l%3];
+    const faulted = (l+1)>fL;
+    const L1=letters[ faulted ? (l+2)%3 : l%3 ];
+    seq0.push(L0); seq1.push(L1);
+    for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
+      const base=a1.clone().multiplyScalar(i).add(a2.clone().multiplyScalar(j)).add(off[l%3]);
+      base.x -= 0; base.y -= 0;
+      const p=V3(base.x - 2.5*a, base.y - 4.2*a, 0); p.z=(l-(nL-1)/2)*h;
+      // trim to hexagon-ish region
+      if(Math.abs(p.x)>4.6*a || Math.abs(p.y)>4.2*a || Math.abs(p.x)+Math.abs(p.y)*0.55>5.6*a) continue;
+      const q = p.clone(); if(faulted) q.add(shift);
+      atoms.push({p, q, color:colByL[L0], colorQ:colByL[L1], r0:1,r1:1, appear:0,
+        tag:'layer '+(l+1), plane:l, dDef:Math.abs(p.z-((fL-0.5)-(nL-1)/2)*h), letters:[L0,L1], layer:l});
+    }
+    labels.push({layer:l, pos:V3(5.6*a, -1.5*a, (l-(nL-1)/2)*h), text:L0, col:'#E8EDF4', dynamicLetter:true, L0, L1});
+  }
+  const m={atoms, labels, stressAt:null, dyn:null, vacShell:null, center:V3(0,0,(fL-(nL-1)/2-0.5)*h),
+    sf:{seq0,seq1,fL},
+    metrics:[['structure','FCC — {111} layers'],['defect','Stacking fault (intrinsic)'],
+             ['perfect seq', seq0.join('')],['faulted seq', seq1.slice(0,fL).join('')+'·'+seq1.slice(fL).join('')],
+             ['shear','Shockley partial  a/6⟨112⟩']],
+    fit:14, planesNote:'shading: A / B / C site letter'};
+  m.isoDist=at=>at.dDef;
+  return m;
+}
+
+function buildModel(){
+  const d=S.defect;
+  if(['vacancy','interstitial_self','substitutional','interstitial_imp'].includes(d)) return buildPoint(d);
+  if(['edge','screw','mixed'].includes(d)) return buildDislocation(d);
+  if(['gb','lagb','hagb'].includes(d)) return buildGB(d);
+  if(d==='twin') return buildTwin();
+  return buildSF();
+}
+
+/* =====================================================================
+   5. SCENE OBJECTS & REFRESH
+===================================================================== */
+const root = new THREE.Group(); scene.add(root);
+let inst=null, ghost=null, vecSeg=null, circuitLine=null, burgersArrow=null,
+    vacMesh=null, gbPlaneMesh=null, slipPlaneMesh=null, sprites=[];
+const clipPlane = new THREE.Plane(V3(0,0,-1), 0);
+const sphereGeo = new THREE.SphereGeometry(0.5, 18, 13);
+const atomMat = new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.38, metalness:0.12});
+const tmpM=new THREE.Matrix4(), tmpQ=new THREE.Quaternion(), tmpS=V3(1,1,1), tmpP=V3(0,0,0), tmpC=new THREE.Color();
+
+function makeSprite(text,colHex){
+  const c=document.createElement('canvas'); c.width=256; c.height=72;
+  const g=c.getContext('2d');
+  g.fillStyle='rgba(10,15,23,0.78)'; g.beginPath();
+  g.roundRect ? g.roundRect(2,8,252,56,14) : g.rect(2,8,252,56); g.fill();
+  g.font='500 27px "IBM Plex Mono", monospace'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle=colHex; g.fillText(text,128,38);
+  const tx=new THREE.CanvasTexture(c); tx.minFilter=THREE.LinearFilter;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx, depthTest:false, transparent:true}));
+  sp.scale.set(3.4,0.95,1); sp.renderOrder=5; sp.raycast=()=>{};
+  return sp;
+}
+function clearGroup(){
+  while(root.children.length) {
+    const o=root.children.pop();
+    o.traverse?.(c=>{ c.geometry?.dispose?.(); if(c.material){ c.material.map?.dispose?.(); c.material.dispose?.(); } });
+  }
+  inst=ghost=vecSeg=circuitLine=burgersArrow=vacMesh=gbPlaneMesh=slipPlaneMesh=null; sprites=[];
+}
+
+function rebuild(){
+  stopAnim();
+  clearGroup();
+  model = buildModel();
+  const n=model.atoms.length;
+  inst = new THREE.InstancedMesh(sphereGeo, atomMat, n);
+  inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  root.add(inst);
+  // ghost points
+  const gp=new Float32Array(n*3);
+  model.atoms.forEach((at,i)=>{gp[i*3]=at.p.x; gp[i*3+1]=at.p.y; gp[i*3+2]=at.p.z;});
+  const gg=new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(gp,3));
+  ghost = new THREE.Points(gg, new THREE.PointsMaterial({color:COL.ghost, size:0.09, transparent:true, opacity:0.55}));
+  ghost.visible=false; root.add(ghost);
+  // displacement vectors
+  const vg=new THREE.BufferGeometry();
+  vg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n*6),3));
+  vecSeg = new THREE.LineSegments(vg, new THREE.LineBasicMaterial({color:COL.vec, transparent:true, opacity:0.9}));
+  vecSeg.visible=false; root.add(vecSeg);
+  // vacancy shell
+  if(model.vacShell){
+    vacMesh=new THREE.Mesh(new THREE.SphereGeometry(0.36,20,14),
+      new THREE.MeshBasicMaterial({color:0xF0B27A, wireframe:true, transparent:true, opacity:0.5}));
+    vacMesh.position.copy(model.vacShell); root.add(vacMesh);
+  }
+  // boundary / slip planes
+  if(model.gbPlane){
+    gbPlaneMesh=new THREE.Mesh(new THREE.PlaneGeometry(0.02,17.5).rotateY(Math.PI/2),
+      new THREE.MeshBasicMaterial({color:0xF0B27A, transparent:true, opacity:0.16, side:THREE.DoubleSide, depthWrite:false}));
+    gbPlaneMesh.scale.z= (model.kind? 1:1); gbPlaneMesh.geometry=new THREE.PlaneGeometry(3.2,17.5).rotateY(Math.PI/2);
+    root.add(gbPlaneMesh);
+  }
+  if(model.dyn && model.kind && ['edge','screw','mixed'].includes(model.kind)){
+    slipPlaneMesh=new THREE.Mesh(new THREE.PlaneGeometry(25,9).rotateX(Math.PI/2),
+      new THREE.MeshBasicMaterial({color:0x6FA8E8, transparent:true, opacity:0.07, side:THREE.DoubleSide, depthWrite:false}));
+    root.add(slipPlaneMesh);
+  }
+  // labels
+  for(const lb of model.labels){ const sp=makeSprite(lb.text, lb.col||'#E8EDF4'); sp.position.copy(lb.pos); sp.userData.lb=lb; root.add(sp); sprites.push(sp); }
+  // camera fit
+  orbit.target.set(0,0,0); orbit.r=model.fit*1.85; orbit.apply();
+  refresh(); renderDash(); renderHUD(); updateLegend();
+}
+
+function colorFor(at){
+  if(S.stress && model.stressAt){
+    const s=model.stressAt(at.q);
+    if(model.kind==='screw' || (model.kind==='mixed'&&(S.params.beta??45)<20)){
+      return tmpC.copy(C_MID).lerp(STRAIN_HI, clamp(Math.abs(s),0,1));
+    }
+    return s>=0 ? tmpC.copy(C_MID).lerp(C_TENS, clamp(s,0,1)) : tmpC.copy(C_MID).lerp(C_COMP, clamp(-s,0,1));
+  }
+  if(S.strain){
+    const u=at.q.distanceTo(at.p)*(at.appear!==0?0:1);
+    return tmpC.set(at.appear===1?COL.inter:COL.host).lerp(STRAIN_HI, clamp(u*4.2,0,1));
+  }
+  if(S.planes){
+    if(at.colorQ!==undefined) return tmpC.set(S.morph>0.5? at.colorQ : at.color);
+    if(at.plane<0) return tmpC.set(at.color);
+    return tmpC.set(at.plane%2? COL.host2 : COL.host).lerp(new THREE.Color(at.color), at.color===COL.host?0:0.85);
+  }
+  if(at.colorQ!==undefined) return tmpC.set(S.morph>0.5? at.colorQ : at.color);
+  return tmpC.set(at.color);
+}
+
+function refresh(){
+  if(!model||!inst) return;
+  const t=S.morph, R=S.atomRad;
+  const isoR = 3.4;
+  const vp=vecSeg.geometry.attributes.position.array;
+  for(let i=0;i<model.atoms.length;i++){
+    const at=model.atoms[i];
+    tmpP.lerpVectors(at.p, at.q, t);
+    let sc = lerp(at.r0, at.r1, t) * R * 2;
+    if(at.appear===1) sc *= ease(t);
+    if(at.appear===-1) sc *= (1-ease(t));
+    if(at.vis===false) sc=0;
+    if(S.iso && model.isoDist && model.isoDist(at)>isoR) sc*=0.06;
+    if(S.iso && !model.isoDist && at.dDef>isoR) sc*=0.06;
+    sc=Math.max(sc,0.0001);
+    tmpS.set(sc,sc,sc);
+    tmpM.compose(tmpP, tmpQ, tmpS);
+    inst.setMatrixAt(i,tmpM);
+    inst.setColorAt(i, colorFor(at));
+    const k=i*6, u=V3().subVectors(at.q,at.p).multiplyScalar(4.5*t);
+    vp[k]=at.p.x; vp[k+1]=at.p.y; vp[k+2]=at.p.z;
+    vp[k+3]=at.p.x+u.x; vp[k+4]=at.p.y+u.y; vp[k+5]=at.p.z+u.z;
+  }
+  inst.instanceMatrix.needsUpdate=true;
+  if(inst.instanceColor) inst.instanceColor.needsUpdate=true;
+  vecSeg.geometry.attributes.position.needsUpdate=true;
+  vecSeg.visible=S.vec; ghost.visible=S.ghost;
+  if(vacMesh) vacMesh.visible = S.morph>0.35;
+  if(gbPlaneMesh && model.dyn) gbPlaneMesh.position.x=model.dyn.xb||0;
+  if(slipPlaneMesh) slipPlaneMesh.visible=true;
+  // sprites
+  for(const sp of sprites){
+    sp.visible=S.labels;
+    const lb=sp.userData.lb;
+    if(lb.dynamicLetter){
+      const want=S.morph>0.5? lb.L1: lb.L0;
+      if(sp.userData.cur!==want){ sp.material.map.dispose();
+        const ns=makeSprite(want, '#E8EDF4'); sp.material.map=ns.material.map; sp.material.needsUpdate=true;
+        sp.scale.set(1.5,0.95,1); sp.userData.cur=want; }
+    }
+    if(model.dyn && model.kind && ['edge','screw','mixed'].includes(model.kind) && lb.text.includes('dislocation'))
+      sp.position.x=model.dyn.coreX;
+  }
+  // transparency
+  atomMat.transparent=S.trans; atomMat.opacity=S.trans?0.45:1; atomMat.depthWrite=!S.trans;
+  // clipping
+  const mats=[atomMat, ghost.material];
+  if(S.slice){
+    const ax=S.sliceAxis, ext=model.fit*0.62;
+    clipPlane.normal.set(ax==='x'?-1:0, ax==='y'?-1:0, ax==='z'?-1:0);
+    clipPlane.constant=S.slicePos*ext;
+    mats.forEach(mm=>mm.clippingPlanes=[clipPlane]);
+  } else mats.forEach(mm=>mm.clippingPlanes=null);
+  atomMat.needsUpdate=true;
+  renderHUDLive();
+}
+
+/* Burgers overlay */
+function showBurgers(progress){
+  hideBurgers();
+  const bc=computeBurgers(model); if(!bc) return;
+  const npts=Math.max(2, Math.floor(bc.path.length*progress));
+  const g=new THREE.BufferGeometry().setFromPoints(bc.path.slice(0,npts));
+  circuitLine=new THREE.Line(g, new THREE.LineBasicMaterial({color:COL.circuit, linewidth:2}));
+  circuitLine.position.z+=0.55; root.add(circuitLine);
+  if(progress>=1 && bc.fail){
+    const dir=V3().subVectors(bc.fail.to,bc.fail.from); const len=dir.length();
+    if(len>0.05){
+      burgersArrow=new THREE.ArrowHelper(dir.clone().normalize(), bc.fail.from.clone().add(V3(0,0,0.55)), len, COL.burgers, 0.5, 0.3);
+      root.add(burgersArrow);
+      const sp=makeSprite('closure failure = b','#FF9D5C');
+      sp.position.copy(bc.fail.from).add(V3(0,-1.1,0.6)); root.add(sp); sprites.push(sp); sp.userData.lb={text:'b'};
+    }
+  }
+}
+function hideBurgers(){
+  if(circuitLine){root.remove(circuitLine); circuitLine.geometry.dispose(); circuitLine=null;}
+  if(burgersArrow){root.remove(burgersArrow); burgersArrow=null;}
+}
+
+/* =====================================================================
+   6. ANIMATIONS
+===================================================================== */
+function startAnim(mode){
+  if(S.anim && S.anim.mode===mode){ stopAnim(); return; }
+  stopAnim();
+  if(mode==='form'){ S.morph=0; }
+  if(mode==='burgers'){ S.morph=1; refresh(); }
+  S.anim={mode, t:0, dur: mode==='form'?1.9: mode==='burgers'?2.6: 5.0};
+  document.querySelectorAll('#animBtns .btn').forEach(b=>b.classList.toggle('playing', b.dataset.anim===mode));
+}
+function stopAnim(){
+  S.anim=null; hideBurgers();
+  if(model&&model.dyn){ if('coreX' in model.dyn){model.dyn.coreX=0; model.dyn.update();} if('xb' in model.dyn){model.dyn.xb=0; model.dyn.update();} }
+  document.querySelectorAll('#animBtns .btn').forEach(b=>b.classList.remove('playing'));
+}
+function tickAnim(dt){
+  if(!S.anim) return;
+  const A=S.anim; A.t+=dt/A.dur;
+  if(A.mode==='form'){
+    S.morph=ease(clamp(A.t,0,1)); $('#morph').value=S.morph;
+    refresh();
+    if(A.t>=1){ S.anim=null; document.querySelectorAll('#animBtns .btn').forEach(b=>b.classList.remove('playing')); }
+  }
+  else if(A.mode==='burgers'){ showBurgers(clamp(A.t,0,1)); if(A.t>=1.6){ /* hold */ } }
+  else if(A.mode==='glide'){
+    const ph=(A.t%1), x = -6 + 12*ease(ph<0.5? ph*2 : 2-ph*2)* (ph<0.5?1:1);
+    model.dyn.coreX = -6+12*ease(ph); if(ph>0.985) A.t=Math.ceil(A.t);
+    model.dyn.update(); refresh();
+  }
+  else if(A.mode==='migrate'){
+    const ph=A.t%2; const v= ph<1? ease(ph): ease(2-ph);
+    model.dyn.xb = -3.5+7*v; model.dyn.update(); refresh();
+  }
+}
+
+/* =====================================================================
+   7. PICKING / TOOLTIP
+===================================================================== */
+const ray=new THREE.Raycaster(); const pickXY={x:0,y:0}; let needPick=false;
+const tip=$('#tip');
+function doPick(){
+  needPick=false;
+  if(!inst){tip.style.display='none';return;}
+  const r=cv.getBoundingClientRect();
+  const m=new THREE.Vector2(((pickXY.x-r.left)/r.width)*2-1, -((pickXY.y-r.top)/r.height)*2+1);
+  ray.setFromCamera(m,camera);
+  const hit=ray.intersectObject(inst)[0];
+  if(hit&&hit.instanceId!=null){
+    const at=model.atoms[hit.instanceId];
+    if(at.vis===false){tip.style.display='none';return;}
+    const u=at.q.distanceTo(at.p);
+    let html='<div class="t1">'+at.tag+'</div>';
+    if(at.letters) html+='site: '+(S.morph>0.5?at.letters[1]:at.letters[0])+'<br>';
+    html+='|u| = '+(u*S.morph).toFixed(3)+' a';
+    if(S.stress&&model.stressAt){ const s=model.stressAt(at.q);
+      html+='<br>σ: '+(model.kind==='screw'?('τ ∝ '+Math.abs(s).toFixed(2)):(s>0?'tension ':'compression ')+Math.abs(s).toFixed(2)); }
+    tip.innerHTML=html;
+    tip.style.display='block';
+    tip.style.left=(pickXY.x-stage.getBoundingClientRect().left)+'px';
+    tip.style.top=(pickXY.y-stage.getBoundingClientRect().top)+'px';
+  } else tip.style.display='none';
+}
+
+/* =====================================================================
+   8. UI — sidebar, dashboard, HUD, tutorial
+===================================================================== */
+function buildDefectList(){
+  const el=$('#dlist'); el.innerHTML='';
+  let lastDim='';
+  for(const id of DEFECT_ORDER){
+    const d=INFO[id];
+    if(d.dim!==lastDim){ lastDim=d.dim;
+      const h=document.createElement('div'); h.style.cssText='font-family:IBM Plex Mono;font-size:10px;letter-spacing:.12em;color:var(--mut);margin:8px 1px 3px';
+      h.textContent=d.dim+' — '+(d.dim==='0D'?'POINT':d.dim==='1D'?'LINEAR':'INTERFACIAL'); el.appendChild(h); }
+    const b=document.createElement('button'); b.dataset.id=id;
+    b.innerHTML='<span class="dot"></span>'+d.name;
+    b.onclick=()=>selectDefect(id);
+    el.appendChild(b);
+  }
+}
+function selectDefect(id){
+  S.defect=id; S.params={}; S.morph = UI[id].morph?1:1; S.stress=false;
+  closeTut();
+  for(const sl of UI[id].sliders) S.params[sl.id]=sl.val;
+  document.querySelectorAll('#dlist button').forEach(b=>b.classList.toggle('on',b.dataset.id===id));
+  document.querySelectorAll('#dimtabs button').forEach(b=>b.classList.toggle('on',b.dataset.dim===INFO[id].dim));
+  $('#structGrp').style.display = UI[id].struct? '':'none';
+  $('#morphWrap').style.display = UI[id].morph? '':'none';
+  $('#rowStress').style.display = UI[id].stress? 'flex':'none';
+  if(!UI[id].stress) {S.stress=false; $('#tStress').checked=false;}
+  $('#morph').value=S.morph; $('#morphVal').textContent=Math.round(S.morph*100)+'%';
+  buildParams(); rebuild();
+}
+function buildParams(){
+  const cfg=UI[S.defect], box=$('#params'); box.innerHTML='';
+  for(const sl of cfg.sliders){
+    const w=document.createElement('div'); w.className='sl';
+    w.innerHTML='<div class="lab"><span>'+sl.label+'</span><b id="pv_'+sl.id+'">'+sl.fmt(sl.val)+'</b></div>'+
+      '<input type="range" min="'+sl.min+'" max="'+sl.max+'" step="'+sl.step+'" value="'+S.params[sl.id]+'" aria-label="'+sl.label+'">';
+    const inp=w.querySelector('input');
+    inp.oninput=()=>{ S.params[sl.id]=+inp.value; $('#pv_'+sl.id).textContent=sl.fmt(+inp.value);
+      if(sl.id==='beta'&&model&&model.dyn){ model.dyn.beta=+inp.value; model.dyn.update(); model.metrics[3]=['β (b∠line)',inp.value+'°']; refresh(); renderHUD(); }
+      else rebuild(); };
+    box.appendChild(w);
+  }
+  if(cfg.presets){ const r=document.createElement('div'); r.className='btnrow';
+    for(const pr of cfg.presets){ const b=document.createElement('button'); b.className='btn'; b.textContent=pr.label;
+      b.onclick=()=>{ Object.assign(S.params,pr.set); buildParams(); rebuild(); }; r.appendChild(b); }
+    box.appendChild(r); }
+  if(!cfg.sliders.length && !cfg.presets){ const p=document.createElement('div'); p.style.cssText='font-size:11.5px;color:var(--mut);padding:2px 1px'; p.textContent='No adjustable parameters for this defect.'; box.appendChild(p); }
+  const ab=$('#animBtns'); ab.innerHTML='';
+  for(const an of cfg.anims){ const b=document.createElement('button'); b.className='btn acc'; b.dataset.anim=an.id;
+    b.textContent=an.label; b.onclick=()=>{ startAnim(an.id); }; ab.appendChild(b); }
+}
+
+function renderDash(){
+  const d=INFO[S.defect];
+  $('#info').innerHTML =
+   '<span class="chip">'+d.dim+' · '+(d.dim==='0D'?'POINT DEFECT':d.dim==='1D'?'LINEAR DEFECT':'INTERFACIAL DEFECT')+'</span>'+
+   '<h2>'+d.name+'</h2>'+
+   '<button class="btn acc" id="tourbtn">✦ Start guided walkthrough</button>'+
+   '<p class="mech">'+d.mech+'</p>'+
+   '<div class="sect"><h5>Formation</h5><p>'+d.form+'</p></div>'+
+   '<div class="sect"><h5>Effect on properties</h5><table class="props">'+
+     '<tr><td>Mechanical</td><td>'+d.mechP+'</td></tr>'+
+     '<tr><td>Diffusion</td><td>'+d.diff+'</td></tr>'+
+     '<tr><td>Electrical</td><td>'+d.elec+'</td></tr></table></div>'+
+   '<div class="sect"><h5>Key numbers</h5><div class="nums">'+d.nums+'</div></div>'+
+   '<div class="ex"><b>ENGINEERING EXAMPLE</b>'+d.ex+'</div>';
+  $('#tourbtn').onclick=()=>openTut();
+}
+
+function renderHUD(){
+  if(!model) return;
+  let h='';
+  for(const [k,v] of model.metrics) h+='<span class="hi"><span>'+k+' </span><b>'+v+'</b></span>';
+  h+='<span class="hi" id="hudMorph"></span><span class="hi"><span>atoms </span><b>'+model.atoms.length+'</b></span>';
+  $('#hud').innerHTML=h; renderHUDLive();
+}
+function renderHUDLive(){
+  const el=$('#hudMorph'); if(!el) return;
+  el.innerHTML = UI[S.defect].morph? '<span>defect </span><b>'+Math.round(S.morph*100)+'%</b>' : '';
+  if(model.sf){
+    const seq = S.morph>0.5? model.sf.seq1 : model.sf.seq0;
+    const f=model.sf.fL;
+    el.innerHTML += ' <span>seq </span><b>'+seq.slice(0,f).join('')+(S.morph>0.5?'·':'')+seq.slice(f).join('')+'</b>';
+  }
+}
+function updateLegend(){
+  const lg=$('#legend');
+  if(S.stress){ lg.style.display='block';
+    lg.innerHTML = model.kind==='screw'
+      ? '<span class="sq" style="background:#FF8A3C"></span>shear |τ| high<br><span class="sq" style="background:#B8C2CE"></span>shear |τ| low'
+      : '<span class="sq" style="background:#3B6FF0"></span>compression<br><span class="sq" style="background:#B8C2CE"></span>neutral<br><span class="sq" style="background:#E04B33"></span>tension';
+  } else if(S.strain){ lg.style.display='block';
+    lg.innerHTML='<span class="sq" style="background:#FF8A3C"></span>large |u|<br><span class="sq" style="background:#9FB0C2"></span>undisturbed';
+  } else if(S.planes && model){ lg.style.display='block'; lg.innerHTML='<span class="sq" style="background:#9FB0C2"></span><span class="sq" style="background:#7388A0"></span>'+model.planesNote;
+  } else lg.style.display='none';
+}
+
+/* tutorial engine */
+let tut={steps:null, i:0};
+function openTut(){
+  tut.steps=TOURS[S.defect]; tut.i=0; $('#tut').style.display='block'; applyTutStep();
+}
+function applyTutStep(){
+  const st=tut.steps[tut.i];
+  $('#tutStep').textContent='STEP '+(tut.i+1)+' / '+tut.steps.length+' — '+INFO[S.defect].name.toUpperCase();
+  $('#tutTitle').textContent=st.t; $('#tutBody').textContent=st.b;
+  $('#tutPrev').disabled = tut.i===0;
+  $('#tutNext').textContent = tut.i===tut.steps.length-1? 'Finish':'Next';
+  stopAnim();
+  if(st.set){
+    for(const [k,v] of Object.entries(st.set)){
+      if(k==='view'){ setView(v); continue; }
+      if(k==='morph'){ S.morph=v; $('#morph').value=v; continue; }
+      S[k]=v;
+      const map={labels:'#tLabels',strain:'#tStrain',stress:'#tStress',vec:'#tVec',ghost:'#tGhost',planes:'#tPlanes'};
+      if(map[k]) $(map[k]).checked=v;
+    }
+  }
+  if(st.run) startAnim(st.run);
+  refresh(); updateLegend();
+}
+function closeTut(){ $('#tut').style.display='none'; tut.steps=null; }
+$('#tutNext').onclick=()=>{ if(tut.i<tut.steps.length-1){tut.i++; applyTutStep();} else closeTut(); };
+$('#tutPrev').onclick=()=>{ if(tut.i>0){tut.i--; applyTutStep();} };
+$('#tutClose').onclick=closeTut;
+
+/* view presets */
+function setView(v){
+  if(v==='front'){orbit.th=0.001; orbit.ph=Math.PI/2-0.001;}
+  else if(v==='top'){orbit.th=0.001; orbit.ph=0.06;}
+  else {orbit.th=0.62; orbit.ph=1.12;}
+  orbit.apply();
+}
+document.querySelectorAll('#viewbtns button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+$('#resetView').onclick=()=>{orbit.target.set(0,0,0); orbit.r=model.fit*1.85; setView('iso');};
+
+/* wire controls */
+$('#dimtabs').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  const first=DEFECT_ORDER.find(id=>INFO[id].dim===b.dataset.dim);
+  selectDefect(first);
+});
+$('#structSel').onchange=e=>{S.structure=e.target.value; rebuild();};
+$('#morph').oninput=e=>{S.morph=+e.target.value; $('#morphVal').textContent=Math.round(S.morph*100)+'%'; refresh();};
+const tog=(id,key,extra)=>{$(id).onchange=e=>{S[key]=e.target.checked; if(key==='stress'&&e.target.checked){S.strain=false;$('#tStrain').checked=false;} if(key==='strain'&&e.target.checked){S.stress=false;$('#tStress').checked=false;} refresh(); updateLegend();};};
+tog('#tLabels','labels'); tog('#tStrain','strain'); tog('#tStress','stress'); tog('#tVec','vec');
+tog('#tGhost','ghost'); tog('#tPlanes','planes'); tog('#tTrans','trans'); tog('#tIso','iso');
+$('#tSlice').onchange=e=>{S.slice=e.target.checked; refresh();};
+$('#sliceAxis').onchange=e=>{S.sliceAxis=e.target.value; refresh();};
+$('#slicePos').oninput=e=>{S.slicePos=+e.target.value; $('#sliceVal').textContent=(+e.target.value*((model?model.fit:12)*0.62)).toFixed(1)+' a'; refresh();};
+$('#atomRad').oninput=e=>{S.atomRad=+e.target.value; $('#radVal').textContent=(+e.target.value).toFixed(2)+' a'; refresh();};
+
+/* =====================================================================
+   9. MAIN LOOP
+===================================================================== */
+let last=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min((now-last)/1000, 0.05); last=now;
+  tickAnim(dt);
+  if(needPick) doPick();
+  renderer.autoClear=true;
+  renderer.setViewport(0,0,stage.clientWidth,stage.clientHeight);
+  renderer.render(scene,camera);
+  // axes inset
+  renderer.autoClear=false; renderer.clearDepth();
+  const s=88, pad=10;
+  renderer.setViewport(stage.clientWidth-s-pad, pad+30, s, s);
+  axCam.quaternion.copy(camera.quaternion);
+  axCam.position.set(0,0,3.2).applyQuaternion(camera.quaternion);
+  axCam.lookAt(0,0,0);
+  renderer.render(axScene, axCam);
+  renderer.setViewport(0,0,stage.clientWidth,stage.clientHeight);
+}
+
+/* boot */
+buildDefectList();
+resize();
+selectDefect('vacancy');
+orbit.apply();
+requestAnimationFrame(loop);
+window.addEventListener('load', resize);
+</script>
+</body>
+</html>
